@@ -1,0 +1,844 @@
+﻿@using System.Security.Claims
+@{
+    Layout = null;
+    var currentUsername = User.Identity.Name;
+    var currentRole = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
+    bool isAdmin = currentRole == "admin";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Dashboard - Spike Auth</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="~/css/style.css" rel="stylesheet" />
+
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>Spike Portal</h2>
+        </div>
+        <ul class="nav-links">
+            @if (isAdmin)
+            {
+                <li id="nav-users" onclick="switchTab('users')">Player/Admin Management</li>
+            }
+            <li id="nav-teams" onclick="switchTab('teams')">Teams Directory</li>
+            <li id="nav-schedule" onclick="switchTab('schedule')">Match Schedule</li>
+        </ul>
+    </div>
+
+    <div class="main-content">
+        <div class="topbar">
+            <div class="profile-container">
+                <div class="profile-info">
+                    <span class="role">@currentRole</span>
+                    <span class="username">@currentUsername</span>
+                </div>
+                <i class="fas fa-user-circle profile-icon"></i>
+            </div>
+            <a class="btn btn-danger" href="/Account/Logout" style="text-decoration:none;">Logout</a>
+        </div>
+
+        <div class="content-area">
+
+            <div id="view-users" style="display: none;">
+                @if (isAdmin)
+                {
+                    <div class="panel" id="userPanel">
+                        <div class="panel-header">
+                            <h3 id="formTitle">Add New Player / Admin</h3>
+                        </div>
+                        <div id="errorText" class="error-msg"></div>
+
+                        <input type="hidden" id="editUserId" value="0" />
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Full Name</label>
+                                <input type="text" id="newName" placeholder="Full Name" autocomplete="off" />
+                            </div>
+                            <div class="form-group">
+                                <label>Password <span id="pwdHint" style="display:none; color:#888; font-weight:normal;">(Leave blank to keep old)</span></label>
+                                <input type="password" id="newPassword" placeholder="Password" />
+                            </div>
+                            <div class="form-group" style="max-width: 150px;">
+                                <label>Role</label>
+                                <select id="newRole">
+                                    <option value="player">Player</option>
+                                    <option value="admin">Admin</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Email</label>
+                                <input type="email" id="newEmail" placeholder="Email" />
+                            </div>
+                            <div class="form-group" style="max-width: 180px;">
+                                <label>Phone No.</label>
+                                <input type="text" id="newPhone" placeholder="Phone" />
+                            </div>
+                            <div class="form-group" style="max-width: 150px;">
+                                <label>Position</label>
+                                <select id="newPosition">
+                                    <option value="None">None</option>
+                                    <option value="setter">Setter</option>
+                                    <option value="spiker">Spiker</option>
+                                    <option value="back">Back</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Team</label>
+                                <div class="input-group">
+                                    <select id="newTeam">
+                                        <option value="">No Team</option>
+                                    </select>
+                                    <button class="btn btn-success" onclick="openTeamModal()">+ New</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-row" style="margin-top: 10px;">
+                            <button class="btn btn-primary" id="btnConfirm">Add Player</button>
+                            <button class="btn btn-secondary" onclick="resetForm()">Clear / Cancel</button>
+                        </div>
+                    </div>
+                }
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>System Users Directory</h3>
+                        <button class="btn btn-primary" onclick="loadUsers()">Refresh</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Full Name</th>
+                                <th>Role</th>
+                                <th>Email</th>
+                                <th>Position</th>
+                                <th>Team</th>
+                                @if (isAdmin)
+                                {
+                                    <th style="width: 150px;">Actions</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody id="dataTableBody">
+                            <tr><td colspan="6" style="text-align: center;">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-teams" style="display: none;">
+                @if (isAdmin)
+                {
+                    <div class="panel">
+                        <div class="panel-header">
+                            <h3 id="teamFormTitle">Add New Team</h3>
+                        </div>
+                        <input type="hidden" id="editTeamId" value="0" />
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Team Name</label>
+                                <input type="text" id="manageTeamName" placeholder="E.g. Spiking Cobras" />
+                            </div>
+                            <div class="form-group">
+                                <label>Captain Name</label>
+                                <input type="text" id="manageCaptainName" placeholder="Captain's Full Name" />
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <button class="btn btn-primary" id="btnConfirmTeam" onclick="submitManageTeam()">Add Team</button>
+                            <button class="btn btn-secondary" onclick="resetTeamForm()">Clear / Cancel</button>
+                        </div>
+                    </div>
+                }
+
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>Registered Teams</h3>
+                        <button class="btn btn-primary" onclick="loadTeams()">Refresh</button>
+                    </div>
+<table>
+                        <thead>
+                            <tr>
+                                <th>Sr.</th>
+                                <th>Team Name</th>
+                                <th>Captain</th>
+                                @if (isAdmin)
+                                {
+                                    <th style="width: 150px;">Actions</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody id="teamsTableBody">
+                            <tr><td colspan="4" style="text-align: center;">Loading...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-schedule" style="display: none;">
+                <div class="panel">
+                    <div class="panel-header">
+                        <h3>Tournament Bracket</h3>
+                        @if (isAdmin)
+                        {
+                            <div>
+                                <button class="btn btn-primary" onclick="generateTournament()">Fix Standings</button>
+                                <button class="btn btn-danger" onclick="resetTournament()">Reset Schedule</button>
+                            </div>
+                        }
+                    </div>
+                    <div id="bracketContainer" class="bracket-container">
+                        <p style="text-align:center; width:100%; color:#777;">No matches scheduled.</p>
+                    </div>
+                </div>
+            </div>
+
+        </div> </div> @if (isAdmin)
+    {
+        <div class="modal-overlay" id="teamModal">
+            <div class="modal-content">
+                <h3>Create New Team</h3>
+                <div class="form-group">
+                    <label>Team Name</label>
+                    <input type="text" id="modalTeamName" />
+                </div>
+                <div class="form-group" style="margin-top:10px;">
+                    <label>Captain Name</label>
+                    <input type="text" id="modalCaptainName" />
+                </div>
+                <div style="margin-top: 20px; display:flex; gap:10px; justify-content: flex-end;">
+                    <button class="btn btn-secondary" onclick="closeTeamModal()">Cancel</button>
+                    <button class="btn btn-primary" onclick="submitQuickTeam()">Save Team</button>
+                </div>
+            </div>
+        </div>
+    }
+
+    <div class="confirm-overlay" id="confirmModal">
+        <div class="confirm-content">
+            <i class="fas fa-exclamation-triangle confirm-icon"></i>
+            <div class="confirm-text" id="confirmMessage">Are you sure?</div>
+            <div class="confirm-actions">
+                <button class="btn btn-secondary" onclick="closeConfirmModal()">Cancel</button>
+                <button class="btn btn-danger" id="confirmActionBtn">Delete</button>
+            </div>
+        </div>
+    </div>
+
+<div class="modal-overlay" id="addPlayerModal">
+    <div class="modal-content">
+        <h3>Add Player to Team</h3>
+        <input type="hidden" id="ap_teamId" />
+        <div class="form-group"><label>Full Name</label><input type="text" id="ap_name" /></div>
+        <div class="form-group" style="margin-top:10px;"><label>Password</label><input type="password" id="ap_pwd" /></div>
+        <div class="form-group" style="margin-top:10px;"><label>Email</label><input type="email" id="ap_email" /></div>
+        <div class="form-group" style="margin-top:10px;"><label>Phone</label><input type="text" id="ap_phone" /></div>
+        <div class="form-group" style="margin-top:10px;">
+            <label>Position</label>
+            <select id="ap_position"><option value="None">None</option><option value="setter">Setter</option><option value="spiker">Spiker</option><option value="back">Back</option></select>
+        </div>
+        <div style="margin-top: 20px; display:flex; gap:10px; justify-content: flex-end;">
+            <button class="btn btn-secondary" onclick="document.getElementById('addPlayerModal').style.display='none'">Cancel</button>
+            <button class="btn btn-primary" onclick="submitQuickPlayer()">Add Player</button>
+        </div>
+    </div>
+</div>
+
+<div id="sysToast" class="toast"></div>
+
+    <script>
+            let allUsers = [];
+            let allTeams = [];
+            const isAdmin = @isAdmin.ToString().ToLower();
+
+            document.addEventListener("DOMContentLoaded", () => {
+                loadData();
+                // Player defaults to teams view, Admin defaults to users view
+                switchTab(isAdmin ? 'users' : 'teams');
+            });
+
+            function switchTab(tab) {
+                if (!isAdmin && tab === 'users') return;
+
+                document.getElementById('view-users').style.display = tab === 'users' ? 'block' : 'none';
+                document.getElementById('view-teams').style.display = tab === 'teams' ? 'block' : 'none';
+                document.getElementById('view-schedule').style.display = tab === 'schedule' ? 'block' : 'none';
+
+                if(isAdmin) document.getElementById('nav-users').classList.toggle('active', tab === 'users');
+                document.getElementById('nav-teams').classList.toggle('active', tab === 'teams');
+                document.getElementById('nav-schedule').classList.toggle('active', tab === 'schedule');
+
+                if(tab === 'schedule') loadTournament();
+            }
+
+            async function loadData() {
+                await loadTeams();
+                if(isAdmin) await loadUsers();
+            }
+
+            // --- TEAMS LOGIC ---
+            async function loadTeams() {
+                try {
+                    const res = await fetch('/Account/GetTeams');
+                    allTeams = await res.json();
+
+                    // Update Select dropdown in User Form securely
+                    if(isAdmin){
+                        const teamSelect = document.getElementById('newTeam');
+                        if (teamSelect) {
+                            teamSelect.innerHTML = '<option value="">No Team</option>';
+                            allTeams.forEach(t => {
+                                teamSelect.innerHTML += `<option value="${t.id}">${t.teamName}</option>`;
+                            });
+                        }
+                    }
+
+                    // Render Teams Table
+                    const tbody = document.getElementById('teamsTableBody');
+                    if (!tbody) return;
+
+                    tbody.innerHTML = '';
+                    if(allTeams.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;">No teams found.</td></tr>`;
+                        return;
+                    }
+
+                    allTeams.forEach((team, index) => {
+                        let actionsHtml = '';
+                        if(isAdmin) {
+                            const teamJson = encodeURIComponent(JSON.stringify(team));
+                            actionsHtml = `
+                                <td>
+                                    <div class="action-btns">
+                                        <button class="btn btn-secondary" onclick="populateTeamEdit('${teamJson}')">Edit</button>
+                                        <button class="btn btn-danger" onclick="deleteTeam(${team.id}, '${team.teamName}')">Delete</button>
+                                    </div>
+                                </td>`;
+                        }
+
+                        // Map players for the shutter list
+                    // Update headers first (only runs once mentally, but to be clean, you should update HTML Table Headers manually in file to remove Roster <th>)
+                                let rosterHtml = team.players.length > 0
+                                    ? `<ul>${team.players.map(p => `<li>${p}</li>`).join('')}</ul>`
+                                    : `<p style="margin:5px 0 0 20px; color:#777; font-style:italic;">No players assigned yet.</p>`;
+
+                                if(isAdmin) {   
+                                    const teamJson = encodeURIComponent(JSON.stringify(team));
+                                    actionsHtml = `
+                                        <td>
+                                            <div class="action-btns">
+                                                <button class="btn btn-success" onclick="openAddPlayerModal(${team.id})">Add Player</button>
+                                                <button class="btn btn-secondary" onclick="populateTeamEdit('${teamJson}')">Edit</button>
+                                                <button class="btn btn-danger" onclick="deleteTeam(${team.id}, '${team.teamName}')">Delete</button>
+                                            </div>
+                                        </td>`;
+                                }
+
+                                tbody.innerHTML += `
+                                    <tr style="background:#fff;">
+                                        <td>
+                                            <i class="fas fa-caret-right chevron-icon" onclick="toggleShutter(${team.id}, this)"></i>
+                                            <strong>${index + 1}</strong>
+                                        </td>
+                                        <td>${team.teamName}</td>
+                                        <td>${team.captainName}</td>
+                                        ${actionsHtml}
+                                    </tr>
+                                    <tr>
+                                        <td colspan="5" style="padding: 0; border: none;">
+                                            <div id="shutter-${team.id}" class="shutter-wrapper">
+                                                <div class="shutter-content">
+                                                    <strong><i class="fas fa-star" style="color:#FFD700;"></i> Captain:</strong> ${team.captainName} <br>
+                                                    <strong><i class="fas fa-users" style="color:#2A5A8A; margin-top:10px;"></i> Players:</strong>
+                                                    ${rosterHtml}
+                                                </div>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                `;
+                    });
+
+                } catch (e) { console.error("Failed to load teams", e); }
+            }
+
+            function toggleShutter(teamId, btn) {
+                const wrapper = document.getElementById(`shutter-${teamId}`);
+                const icon = btn.querySelector('i');
+
+                if (wrapper.classList.contains('open')) {
+                    wrapper.classList.remove('open');
+                    icon.classList.replace('fa-chevron-up', 'fa-chevron-down');
+                } else {
+                    wrapper.classList.add('open');
+                    icon.classList.replace('fa-chevron-down', 'fa-chevron-up');
+                }
+            }
+
+            // Globally scoped Admin Team functions to prevent block-scope ReferenceErrors
+            function populateTeamEdit(encodedTeam) {
+                const team = JSON.parse(decodeURIComponent(encodedTeam));
+                document.getElementById('editTeamId').value = team.id;
+                document.getElementById('manageTeamName').value = team.teamName;
+                document.getElementById('manageCaptainName').value = team.captainName;
+                document.getElementById('teamFormTitle').innerText = "Update Team";
+                document.getElementById('btnConfirmTeam').innerText = "Update";
+                window.scrollTo(0,0);
+            }
+
+            function resetTeamForm() {
+                document.getElementById('editTeamId').value = "0";
+                document.getElementById('manageTeamName').value = '';
+                document.getElementById('manageCaptainName').value = '';
+                document.getElementById('teamFormTitle').innerText = "Add New Team";
+                document.getElementById('btnConfirmTeam').innerText = "Add Team";
+            }
+
+            async function submitManageTeam() {
+                const payload = {
+                    ID: parseInt(document.getElementById('editTeamId').value),
+                    TeamName: document.getElementById('manageTeamName').value.trim(),
+                    CaptainName: document.getElementById('manageCaptainName').value.trim()
+                };
+
+                if(!payload.TeamName || !payload.CaptainName) return alert("Team name and captain required.");
+
+                const res = await fetch('/Account/AddOrUpdateTeam', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if(res.ok) {
+                    resetTeamForm();
+                    loadData(); // refreshes both tables and dropdowns
+                } else alert(await res.text());
+            }
+
+            function deleteTeam(id, name) {
+                showConfirmModal(`Delete team "${name}"? Players will be unassigned.`, async () => {
+                    const res = await fetch(`/Account/DeleteTeam?id=${id}`, { method: 'DELETE' });
+                    if (res.ok) loadData();
+                    else alert(await res.text());
+                });
+            }
+
+            // Quick modal submission from User form
+            function openTeamModal() { document.getElementById('teamModal').style.display = 'flex'; }
+            function closeTeamModal() {
+                document.getElementById('teamModal').style.display = 'none';
+                document.getElementById('modalTeamName').value = '';
+                document.getElementById('modalCaptainName').value = '';
+            }
+
+                // --- CUSTOM CONFIRM MODAL LOGIC ---
+            let confirmActionCallback = null;
+
+            function showConfirmModal(message, callback) {
+                document.getElementById('confirmMessage').innerText = message;
+                confirmActionCallback = callback;
+                document.getElementById('confirmModal').style.display = 'flex';
+            }
+
+            function closeConfirmModal() {
+                document.getElementById('confirmModal').style.display = 'none';
+                confirmActionCallback = null;
+            }
+
+            document.getElementById('confirmActionBtn').addEventListener('click', () => {
+                if (confirmActionCallback) confirmActionCallback();
+                closeConfirmModal();
+            });
+
+            async function submitQuickTeam() {
+                const payload = {
+                    ID: 0,
+                    TeamName: document.getElementById('modalTeamName').value.trim(),
+                    CaptainName: document.getElementById('modalCaptainName').value.trim()
+                };
+                if(!payload.TeamName || !payload.CaptainName) return alert("Fill all fields");
+
+                const res = await fetch('/Account/AddOrUpdateTeam', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if(res.ok) {
+                    closeTeamModal();
+                    loadData();
+                } else alert("Error adding team.");
+            }
+
+
+            // --- USERS LOGIC ---
+            // Globally scoped Admin User functions
+            async function loadUsers() {
+                const tbody = document.getElementById('dataTableBody');
+                if (!tbody) return; // Silent failsafe for players missing this DOM element
+                try {
+                    const response = await fetch('/Account/GetAllUsers');
+                    allUsers = await response.json();
+
+                    tbody.innerHTML = '';
+                    if(allUsers.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">No users found.</td></tr>`;
+                        return;
+                    }
+
+                    allUsers.forEach(user => {
+                        const roleClass = user.role.toLowerCase() === 'admin' ? 'admin' : 'user';
+                        const userJson = encodeURIComponent(JSON.stringify(user));
+
+                        tbody.innerHTML += `
+                            <tr>
+                                <td><strong>${user.username}</strong></td>
+                                <td><span class="badge ${roleClass}">${user.role === 'user' ? 'player' : user.role}</span></td>
+                                <td>${user.email || '-'}</td>
+                                <td>${user.position || '-'}</td>
+                                <td>${user.teamName}</td>
+                                <td>
+                                    <div class="action-btns">
+                                        <button class="btn btn-secondary" onclick="populateEdit('${userJson}')">Edit</button>
+                                        <button class="btn btn-danger" onclick="deleteUser(${user.id}, '${user.username}')">Delete</button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    });
+                } catch (error) {
+                    tbody.innerHTML = `<tr><td colspan="6" style="color:red; text-align:center;">Error loading data.</td></tr>`;
+                }
+            }
+
+            function populateEdit(encodedUser) {
+                const user = JSON.parse(decodeURIComponent(encodedUser));
+                document.getElementById('editUserId').value = user.id;
+                document.getElementById('newName').value = user.username;
+                document.getElementById('newRole').value = user.role === 'user' ? 'player' : user.role;
+                document.getElementById('newEmail').value = user.email || '';
+                document.getElementById('newPhone').value = user.phone || '';
+                document.getElementById('newPosition').value = user.position || 'None';
+                document.getElementById('newTeam').value = user.teamID || '';
+                document.getElementById('newPassword').value = '';
+
+                // UI Changes for edit mode
+                document.getElementById('pwdHint').style.display = 'inline';
+                document.getElementById('formTitle').innerText = user.role === 'admin' ? "Update Admin" : "Update Player";
+                document.getElementById('btnConfirm').innerText = "Update";
+                window.scrollTo(0,0);
+            }
+
+            function resetForm() {
+                document.getElementById('editUserId').value = "0";
+                document.getElementById('newName').value = '';
+                document.getElementById('newPassword').value = '';
+                document.getElementById('newEmail').value = '';
+                document.getElementById('newPhone').value = '';
+                document.getElementById('newRole').value = 'player';
+                document.getElementById('newPosition').value = 'None';
+                document.getElementById('newTeam').value = '';
+
+                // Revert UI to Add mode
+                document.getElementById('pwdHint').style.display = 'none';
+                document.getElementById('formTitle').innerText = "Add New Player / Admin";
+                document.getElementById('btnConfirm').innerText = "Add Player";
+
+                const errorText = document.getElementById('errorText');
+                if (errorText) errorText.style.display = 'none';
+            }
+
+            function deleteUser(id, username) {
+                showConfirmModal(`Delete user ${username}?`, async () => {
+                    const res = await fetch(`/Account/DeleteUser?id=${id}`, { method: 'DELETE' });
+                    if (res.ok) loadUsers();
+                    else alert(await res.text());
+                });
+            }
+
+
+
+            // Apply event listener conditionally to prevent null reference on player view
+            if(isAdmin) {
+                const btnConfirm = document.getElementById('btnConfirm');
+                if (btnConfirm) {
+                    btnConfirm.addEventListener('click', async () => {
+                        const payload = {
+                            ID: parseInt(document.getElementById('editUserId').value),
+                            Username: document.getElementById('newName').value.trim(),
+                            Password: document.getElementById('newPassword').value.trim(),
+                            Role: document.getElementById('newRole').value,
+                            Email: document.getElementById('newEmail').value.trim(),
+                            Phone: document.getElementById('newPhone').value.trim(),
+                            Position: document.getElementById('newPosition').value,
+                            TeamID: document.getElementById('newTeam').value ? parseInt(document.getElementById('newTeam').value) : null
+                        };
+
+                        const errorText = document.getElementById('errorText');
+
+                        if (!payload.Username || !payload.Role) {
+                            errorText.innerText = "Name and Role are required.";
+                            errorText.style.display = 'block';
+                            return;
+                        }
+
+                        const emailRegex = /^[^\s@@]+@@[^\s@@]+\.[^\s@@]+$/;
+                        if(payload.Email && !emailRegex.test(payload.Email)){
+                            errorText.innerText = "Enter a valid email format.";
+                            errorText.style.display = 'block';
+                            return;
+                        }
+
+                        const response = await fetch('/Account/AddOrUpdateUser', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if (response.ok) {
+                            resetForm();
+                            loadUsers();
+                        } else {
+                            errorText.innerText = await response.text();
+                            errorText.style.display = 'block';
+                        }
+                    });
+                }
+            }
+
+        // --- QUICK ADD PLAYER ---
+        function openAddPlayerModal(teamId) {
+            document.getElementById('ap_teamId').value = teamId;
+            document.getElementById('ap_name').value = '';
+            document.getElementById('ap_pwd').value = '';
+            document.getElementById('addPlayerModal').style.display = 'flex';
+        }
+        async function submitQuickPlayer() {
+            const payload = {
+                ID: 0,
+                Username: document.getElementById('ap_name').value.trim(),
+                Password: document.getElementById('ap_pwd').value.trim(),
+                Role: 'player',
+                Email: document.getElementById('ap_email').value.trim(),
+                Phone: document.getElementById('ap_phone').value.trim(),
+                Position: document.getElementById('ap_position').value,
+                TeamID: parseInt(document.getElementById('ap_teamId').value)
+            };
+            if(!payload.Username || !payload.Password) return alert("Name and password required.");
+
+            const res = await fetch('/Account/AddOrUpdateUser', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+            });
+            if(res.ok) {
+                document.getElementById('addPlayerModal').style.display = 'none';
+                loadData();
+            } else alert(await res.text());
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById('sysToast');
+            t.innerText = msg; t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 2000);
+        }
+
+        // --- TOURNAMENT BRACKET ENGINE ---
+        let tState = { isGenerated: false, activeMatch: null, rounds: [] };
+        let saveDebounceTimer = null;
+
+        async function loadTournament() {
+            const res = await fetch('/Account/GetTournament');
+            const data = await res.json();
+            if(data.isGenerated !== undefined) { tState = data; }
+            renderBracket();
+        }
+
+        async function saveTournament() {
+            await fetch('/Account/SaveTournament', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(tState)
+            });
+        }
+
+        async function resetTournament() {
+            showConfirmModal("Nuke the entire schedule?", async () => {
+                await fetch('/Account/ResetTournament', { method: 'DELETE' });
+                tState = { isGenerated: false, activeMatch: null, rounds: [] };
+                renderBracket();
+            });
+        }
+
+        function generateTournament() {
+            if(allTeams.length === 0) return alert("No teams registered.");
+            if(allTeams.length % 2 !== 0) {
+                showToast("Teams are not even!");
+                return;
+            }
+
+            let count = allTeams.length;
+            let power = Math.pow(2, Math.ceil(Math.log2(count)));
+            let byes = power - count;
+
+            let pool = [...allTeams];
+            pool.sort(() => Math.random() - 0.5);
+            for(let i=0; i<byes; i++) pool.push({ id: -1, teamName: 'BYE' });
+
+            tState = { isGenerated: true, activeMatch: null, rounds: [] };
+            let matchIdCounter = 1;
+
+            let round1 = [];
+            for(let i = 0; i < pool.length; i += 2) {
+                let m = {
+                    id: matchIdCounter++, t1: pool[i], t2: pool[i+1], s1: 0, s2: 0, status: 'pending', winner: null
+                };
+                if(m.t1.id === -1) { m.status = 'ended'; m.winner = m.t2; m.s2 = 1; }
+                else if(m.t2.id === -1) { m.status = 'ended'; m.winner = m.t1; m.s1 = 1; }
+                round1.push(m);
+            }
+            tState.rounds.push(round1);
+
+            let currentRoundSize = round1.length;
+            while(currentRoundSize > 1) {
+                currentRoundSize /= 2;
+                let nextRound = [];
+                for(let i=0; i<currentRoundSize; i++) {
+                    nextRound.push({ id: matchIdCounter++, t1: null, t2: null, s1: 0, s2: 0, status: 'pending', winner: null });
+                }
+                tState.rounds.push(nextRound);
+            }
+
+            saveTournament();
+            renderBracket();
+        }
+
+        function renderBracket() {
+            const container = document.getElementById('bracketContainer');
+            if(!tState.isGenerated) {
+                container.innerHTML = `<p style="text-align:center; width:100%; color:#777;">No matches scheduled. Click 'Fix Standings' to generate bracket.</p>`;
+                return;
+            }
+
+            let html = '';
+                        tState.rounds.forEach((round, rIndex) => {
+                            let isFinal = rIndex === tState.rounds.length - 1;
+                            let roundTitle = isFinal ? "Final Boss Match" : (rIndex === tState.rounds.length - 2 ? "Eliminators" : `Round ${rIndex + 1}`);
+
+                            html += `<div><div class="bracket-round-title">${roundTitle}</div>`;
+
+                            round.forEach(match => {
+                                let name1 = match.t1 ? match.t1.teamName : 'No Teams Yet';
+                                let name2 = match.t2 ? match.t2.teamName : 'No Teams Yet';
+
+                                let p1Winner = '';
+                                let p2Winner = '';
+
+                                // Assign proper CSS class based on round tier
+                                if (match.winner) {
+                                    let winClass = isFinal ? 'winner-grand' : (rIndex === tState.rounds.length - 2 ? 'winner-eliminator' : 'winner-normal');
+                                    if (match.winner.id === (match.t1 ? match.t1.id : null)) p1Winner = winClass;
+                                    if (match.winner.id === (match.t2 ? match.t2.id : null)) p2Winner = winClass;
+                                }
+
+                                let controlsHtml = '';
+                                if(isAdmin && match.t1 && match.t2 && match.t1.id !== -1 && match.t2.id !== -1) {
+                                    if(match.status === 'pending' && !tState.activeMatch) {
+                                        controlsHtml = `<button class="btn btn-primary" onclick="startMatch(${rIndex}, ${match.id})">Start Match</button>`;
+                                    } else if(match.status === 'active' && tState.activeMatch === match.id) {
+                                        controlsHtml = `<button class="btn btn-danger" onclick="endMatch(${rIndex}, ${match.id})">End Match</button>`;
+                                    }
+                                }
+
+                                // Score block: Use FontAwesome Icons for the buttons
+                                let s1Btns = (isAdmin && match.status === 'active') ? `<button class="score-btn minus" onclick="adjScore(${rIndex}, ${match.id}, 1, -1)"><i class="fas fa-minus"></i></button>` : '';
+                                let s1BtnsR = (isAdmin && match.status === 'active') ? `<button class="score-btn plus" onclick="adjScore(${rIndex}, ${match.id}, 1, 1)"><i class="fas fa-plus"></i></button>` : '';
+                                let s2Btns = (isAdmin && match.status === 'active') ? `<button class="score-btn minus" onclick="adjScore(${rIndex}, ${match.id}, 2, -1)"><i class="fas fa-minus"></i></button>` : '';
+                                let s2BtnsR = (isAdmin && match.status === 'active') ? `<button class="score-btn plus" onclick="adjScore(${rIndex}, ${match.id}, 2, 1)"><i class="fas fa-plus"></i></button>` : '';
+
+                                let matchType = isFinal ? 'Grand Final' : (rIndex === tState.rounds.length - 2 ? 'Eliminator' : `Match ${match.id}`);
+                                let cardClass = isFinal ? 'match-row grand-final' : (rIndex === tState.rounds.length - 2 ? 'match-row eliminator' : 'match-row');
+
+                                let vsText = isFinal ? `<span style="font-weight:900; color:#FFD700; font-size:1.5em; text-shadow: 0 0 8px rgba(255, 215, 0, 0.5);">VS</span>` : `<span style="font-weight:bold; color:#ccc;">VS</span>`;
+
+                                html += `
+                                    <div class="${cardClass}">
+                                        <div class="team-block">
+                                            <span class="team-name ${p1Winner}">${name1}</span>
+                                            <div class="score-block">
+                                                ${s1Btns} <span class="score-val" id="s1-${match.id}">${match.s1}</span> ${s1BtnsR}
+                                            </div>
+                                        </div>
+
+                                        <div class="match-row-center">
+                                            <span class="match-title">${matchType}</span>
+                                            ${vsText}
+                                        </div>
+
+                                        <div class="team-block right">
+                                            <div class="score-block">
+                                                ${s2Btns} <span class="score-val" id="s2-${match.id}">${match.s2}</span> ${s2BtnsR}
+                                            </div>
+                                            <span class="team-name ${p2Winner}">${name2}</span>
+                                        </div>
+
+                                        <div class="match-controls">${controlsHtml}</div>
+                                    </div>
+                                `;
+                            });
+                            html += `</div>`;
+                        });
+
+            container.innerHTML = html;
+        }
+
+        function startMatch(rIndex, matchId) {
+            tState.activeMatch = matchId;
+            let m = tState.rounds[rIndex].find(x => x.id === matchId);
+            m.status = 'active';
+            saveTournament();
+            renderBracket();
+        }
+
+        function adjScore(rIndex, matchId, teamNum, delta) {
+            let m = tState.rounds[rIndex].find(x => x.id === matchId);
+            if(teamNum === 1) m.s1 = Math.max(0, m.s1 + delta);
+            else m.s2 = Math.max(0, m.s2 + delta);
+            
+            // DOM direct update to prevent lag
+            document.getElementById(`s1-${matchId}`).innerText = m.s1;
+            document.getElementById(`s2-${matchId}`).innerText = m.s2;
+
+            // Debounce save to DB
+            clearTimeout(saveDebounceTimer);
+            saveDebounceTimer = setTimeout(() => saveTournament(), 500);
+        }
+
+        function endMatch(rIndex, matchId) {
+            let m = tState.rounds[rIndex].find(x => x.id === matchId);
+            if(m.s1 === m.s2) return alert("Matches cannot end in a tie!");
+
+            m.status = 'ended';
+            m.winner = m.s1 > m.s2 ? m.t1 : m.t2;
+            tState.activeMatch = null;
+
+            if(rIndex < tState.rounds.length - 1) {
+                let nextRound = tState.rounds[rIndex + 1];
+                let currentMatchIndex = tState.rounds[rIndex].findIndex(x => x.id === matchId);
+                let targetMatchIndex = Math.floor(currentMatchIndex / 2);
+                let isT1 = currentMatchIndex % 2 === 0;
+
+                if(isT1) nextRound[targetMatchIndex].t1 = m.winner;
+                else nextRound[targetMatchIndex].t2 = m.winner;
+            }
+
+            saveTournament();
+            renderBracket();
+        }
+    </script>
+</body>
+</html>

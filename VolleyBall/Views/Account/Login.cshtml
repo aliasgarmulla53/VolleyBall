@@ -1,0 +1,128 @@
+﻿@model VolleyBall.Models.ViewModels.LoginViewModel
+@{
+    Layout = null; // Kills the default navbar layout
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Volleyball Login</title>
+    <style>
+            body {
+                background-color: #2A5A8A; /* Moderate dark blue */
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                height: 100vh;
+                margin: 0;
+                font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            }
+
+            .login-container {
+                background-color: #FFFFFF; /* White */
+                padding: 40px;
+                border-radius: 12px;
+                box-shadow: 0 10px 25px rgba(0, 0, 0, 0.3);
+                border-top: 6px solid #FFD700; /* Yellow accent */
+                width: 320px;
+                text-align: center;
+            }
+
+            .login-container h2 {
+                color: #2A5A8A;
+                margin-bottom: 5px;
+            }
+
+            .subtitle {
+                color: #777;
+                font-size: 0.9em;
+                margin-bottom: 25px;
+            }
+
+            .form-group {
+                margin-bottom: 20px;
+                text-align: left;
+            }
+
+            .form-group label {
+                display: block;
+                margin-bottom: 5px;
+                color: #333;
+                font-weight: bold;
+            }
+
+            .form-group input {
+                width: 100%;
+                padding: 10px;
+                border: 1px solid #ccc;
+                border-radius: 5px;
+                box-sizing: border-box; /* keeps padding inside width */
+            }
+
+            .form-group input:focus {
+                outline: none;
+                border-color: #FFD700;
+                box-shadow: 0 0 5px rgba(255, 215, 0, 0.5);
+            }
+
+            .btn-login {
+                background-color: #FFD700; /* Yellow button */
+                color: #2A5A8A; /* Blue text */
+                border: none;
+                padding: 12px;
+                width: 100%;
+                border-radius: 5px;
+                font-size: 1.1em;
+                font-weight: bold;
+                cursor: pointer;
+                transition: background-color 0.3s ease;
+                margin-top: 10px;
+            }
+
+            .btn-login:hover {
+                background-color: #E6C200;
+            }
+
+            .error-message {
+                color: red;
+                font-size: 0.85em;
+                margin-top: 5px;
+                display: block;
+            }
+    </style>
+</head>
+<body>
+
+    <div class="login-container">
+        <h2>Spike Auth</h2>
+        <div class="subtitle">Volleyball Portal Login</div>
+
+        <form asp-action="Login" method="post">
+            
+            <div class="form-group">
+                <label asp-for="Username">Username</label>
+                <input asp-for="Username" type="text" autocomplete="off" />
+                <span asp-validation-for="Username" class="error-message"></span>
+            </div>
+
+            <div class="form-group">
+                <label asp-for="Password">Password</label>
+                <input asp-for="Password" type="password" />
+                <span asp-validation-for="Password" class="error-message"></span>
+            </div>
+
+            @if (!ViewData.ModelState.IsValid)
+            {
+                <div class="error-message" style="margin-bottom: 15px; font-weight: bold;">
+                    @Html.ValidationSummary(true, "")
+                </div>
+            }
+
+            <button type="submit" class="btn-login">Serve & Login</button>
+        </form>
+    </div>
+
+</body>
+</html>
